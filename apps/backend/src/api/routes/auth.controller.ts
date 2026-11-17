@@ -114,7 +114,7 @@ export class AuthController {
         register: true,
       });
     } catch (e: any) {
-      response.status(400).send(e.message);
+      response.status(400).type('text/plain').send(e.message);
     }
   }
 
@@ -178,7 +178,7 @@ export class AuthController {
         login: true,
       });
     } catch (e: any) {
-      response.status(400).send(e.message);
+      response.status(400).type('text/plain').send(e.message);
     }
   }
 
