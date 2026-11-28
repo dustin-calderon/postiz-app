@@ -137,7 +137,7 @@ sudo bash -c 'set -a && . /opt/homeserver/.env && set +a && python3 /opt/homeser
 
 | Qué | Dónde |
 |---|---|
-| Los scripts | `/opt/homeserver/scripts/` en el Beelink, y copia en [`scripts/`](./scripts/). El archivo curado son cinco ficheros: `postiz-archivo-drive.py` (bucle principal) y los módulos `archivo_drive_comun.py` (constantes, log, latido, accesos), `archivo_drive_cuentas.py` (mapa de cuentas), `archivo_drive_fuentes.py` (Postiz, Notion y registro local) y `archivo_drive_pieza.py` (carpeta, `post.txt` y subida). **Al tocar uno, se actualizan las dos copias** y se comparan con `md5sum`; `postiz-archivo-drive.py` y `postiz-respaldo-drive.sh` llevan el bit de ejecución (el cron llama al respaldo directamente): `/opt/homeserver/scripts/` no entra en el backup diario |
+| Los scripts | `/opt/homeserver/scripts/` en el Beelink, y copia en [`scripts/`](./scripts/): el respaldo, `postiz-respaldo-drive.sh`, y el archivo curado, `postiz-archivo-drive.py` con sus módulos `archivo_drive_*.py` (qué hace cada uno, en su cabecera). **Al tocar uno, se actualizan las dos copias**, se comparan con `md5sum` y los dos que llama el cron conservan el bit de ejecución. `/opt/homeserver/scripts/` no entra en el backup diario |
 | Registro de piezas sin fila | `/opt/homeserver/scripts/.postiz-archivo-web.json` |
 | Log | `/var/log/postiz-archivo.log` |
 | Remoto de rclone | **`gdrive-work`** = `dustin@dustincalderon.com` (Workspace) |

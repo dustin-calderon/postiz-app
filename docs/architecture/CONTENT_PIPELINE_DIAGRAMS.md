@@ -40,7 +40,7 @@ flowchart LR
         DISCO[("/uploads<br/>Seagate")]
     end
 
-    IG["📷 Instagram<br/>8 cuentas standalone"]
+    IG["📷 Instagram<br/>cuentas standalone"]
 
     EQUIPO --> CAL
     CAL -->|"lee la cola"| A

@@ -1,7 +1,7 @@
 # Pipeline de contenido — Notion → n8n → Postiz → Instagram
 
 > **Qué es esto:** la arquitectura del pipeline que publica en Instagram desde Notion —qué hace cada pieza y **por qué** es así—, y el mapa de los documentos que la detallan.
-> **Ámbito:** Instagram, **8 cuentas** (`instagram-standalone`, [NOTION_SCHEMA §2.1](./CONTENT_PIPELINE_NOTION_SCHEMA.md)), desde una sola tabla de Notion.
+> **Ámbito:** Instagram, las cuentas de [NOTION_SCHEMA §2.1](./CONTENT_PIPELINE_NOTION_SCHEMA.md) (`instagram-standalone`), desde una sola tabla de Notion.
 >
 > ### ⚠️ Si el pipeline «no hace nada», mira primero si el backend está vivo
 > Una API caída detrás de un contenedor que se declara `healthy` se parece desde fuera a un fallo del pipeline. **→ [ARRANQUE_Y_SUPERVISION.md](./ARRANQUE_Y_SUPERVISION.md)** cubre esa capa: cómo arrancan los tres procesos, quién los vigila y cómo comprobar en un comando que un arranque fue bien.
@@ -131,7 +131,7 @@ Con el modelo de colaboradores, **una pieza compartida entre cuentas es una sola
 
 > **creaciones por hora = filas en la ventana × pasadas de esa hora** ≤ **300**
 
-Las pasadas son el cron de las 06:00, cada pulsación del botón, los reintentos y la batería de pruebas ([OPERACION §1](../guides/CONTENT_PIPELINE_OPERACION.md)). Con *N* filas en la ventana caben **300 / N pasadas por hora**. Quien más pasadas lanza es la batería: **unas 20 en una ejecución**, así que es la primera en tocar el techo, con *N* ≈ 15. Las filas de la ventana se cuentan consultando el calendario por `Status` (`Listo`, `Programado`, `Por aprobar`) y `Fecha` dentro de los próximos 15 días.
+Las pasadas son el cron de las 06:00, cada pulsación del botón, los reintentos y la batería de pruebas ([OPERACION §1](../guides/CONTENT_PIPELINE_OPERACION.md)). Con *N* filas en la ventana caben **300 / N pasadas por hora**. Quien más pasadas lanza es la batería, así que es la primera en tocar el techo: al añadirle una parte que sincroniza, se rehace esta cuenta. Las filas de la ventana se cuentan consultando el calendario por `Status` (`Listo`, `Programado`, `Por aprobar`) y `Fecha` dentro de los próximos 15 días.
 
 Crece de forma lineal con ventana × frecuencia × cuentas, y **por plataforma nueva**: YouTube no se comparte con colaboradores, así que cada pieza que vaya a YouTube es una fila más. Al añadirlo, rehacer esta cuenta **antes**, no después.
 
