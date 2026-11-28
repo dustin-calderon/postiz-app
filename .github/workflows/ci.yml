@@ -1,6 +1,10 @@
-# La puerta de custom/postiz-dc. Lo que llega a esta rama se despliega solo en
-# el Beelink (docs/architecture/ARRANQUE_Y_SUPERVISION.md, «Despliegue»), así
-# que lo que no pasa por aquí no debería fusionarse.
+# La puerta de custom/postiz-dc: de su verde dependen las fusiones automáticas
+# (dependabot-fusionar.yml y ramas-propuestas.yml). Un push directo de una
+# sesión lo verifica quien lo cambia (Instalar-Home-Server,
+# docs/architecture/CI-DE-LA-FLOTA.md §2): aquí corre después, como red, y su
+# rojo en la rama llega al bus. Lo que llega a la rama se despliega solo en el
+# Beelink, que construye la imagen y vuelve atrás si no queda sana
+# (docs/architecture/ARRANQUE_Y_SUPERVISION.md, «Despliegue»).
 #
 # Corre en cada push, a cualquier rama: el resultado se ata al commit, y una PR
 # lo enseña aunque la haya abierto un workflow (los `pull_request` de una PR que

@@ -7,7 +7,9 @@
 #                                   (lo que lanza el cron cada 10 minutos)
 #
 # Fusionar a custom/postiz-dc es el GO: lo que llega a la rama se despliega
-# aquí, así que antes tiene que pasar la puerta del CI (.github/workflows/ci.yml).
+# aquí sin esperar a la CI. Lo verifica antes quien fusiona: la puerta
+# (.github/workflows/ci.yml) en las fusiones automáticas, la propia sesión en
+# un push directo.
 # El detalle y la vuelta atrás a mano, en
 # docs/architecture/ARRANQUE_Y_SUPERVISION.md, «Despliegue».
 #
