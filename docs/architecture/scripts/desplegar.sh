@@ -15,8 +15,10 @@
 #
 # Copia viva: /opt/homeserver/postiz/desplegar.sh. Es una copia, y no el script
 # del clon, para que un push al repo no pueda ejecutar nada en el host sin que
-# alguien lo copie. Al desplegar se comparan las copias vivas con las del commit
-# y el aviso dice si difieren.
+# alguien lo copie. Cada pasada, haya despliegue o no, compara las copias vivas
+# con las de la rama, y si difieren lo encola (postiz-copias): el triage revisa
+# el cambio y las copia (su runbook, server/ops/postiz-copias.prompt.md de
+# Instalar-Home-Server).
 #
 # Un fallo va al bus de incidencias de Instalar-Home-Server, que lo diagnostica
 # y solo avisa a Dustin si es gravísimo. Un despliegue bueno no se cuenta: queda
@@ -29,6 +31,7 @@ set -euo pipefail
 REPO=${DESPLEGAR_REPO:-/opt/repos/postiz-fork}
 RAMA=custom/postiz-dc
 DIR=${DESPLEGAR_DIR:-/opt/homeserver/postiz}
+SCRIPTS=${DESPLEGAR_SCRIPTS:-/opt/homeserver/scripts}   # los del cron de dustin
 COMPOSE="$DIR/docker-compose.yml"
 OPS=${DESPLEGAR_OPS:-/opt/repos/instalar-home-server/server/ops}
 ALERTAR="$OPS/alertar.sh"
@@ -49,6 +52,22 @@ git -C "$REPO" fetch -q origin "$RAMA"
 OBJETIVO=$(git -C "$REPO" rev-parse --short "origin/$RAMA")
 ANTERIOR=$(docker inspect -f '{{.Config.Image}}' postiz | sed -nE 's|^postiz-custom:||p')
 CORRE=${ANTERIOR#local-}
+
+# Las copias vivas de docs/architecture/scripts, comparadas con la rama en cada
+# pasada: un cambio solo en ellas no despliega imagen, y si se mirara solo al
+# desplegar, la copia vieja seguiría corriendo sin que nadie lo supiera. Una
+# copia que no es la de la rama es deriva y va al triage; el bus no repite una
+# incidencia igual a otra abierta. Del compose no cuenta la línea image: la
+# reescribe build.sh en cada despliegue.
+DIFIEREN=""
+for viva in "$DIR"/{build.sh,verifica-arranque.sh,desplegar.sh,n8n-ssh-wrapper.sh,turno-sync.sh,normalizar-media.sh,docker-compose.yml} \
+            "$SCRIPTS"/{postiz-archivo-drive.py,archivo_drive_comun.py,archivo_drive_cuentas.py,archivo_drive_fuentes.py,archivo_drive_pieza.py,postiz-respaldo-drive.sh,postiz-media-huerfana.py}; do
+  diff -q <(sed '/^[[:space:]]*image: postiz-custom:/d' "$viva" 2>/dev/null) \
+          <(git -C "$REPO" show "origin/$RAMA:docs/architecture/scripts/${viva##*/}" 2>/dev/null |
+            sed '/^[[:space:]]*image: postiz-custom:/d') > /dev/null || DIFIEREN="$DIFIEREN $viva"
+done
+[ -z "$DIFIEREN" ] ||
+  "$ALERTAR" postiz-copias "Las copias vivas$DIFIEREN no son las de $RAMA (docs/architecture/scripts)"
 
 if [ "${1:-}" = "--si-hay-cambios" ]; then
   [ "$CORRE" = "$OBJETIVO" ] && exit 0
@@ -145,19 +164,6 @@ Volcado previo: $VOLCADO."
 fi
 
 bash "$DIR/verifica-arranque.sh" || true
-
-# Del compose no cuenta la línea image: la reescribe build.sh en cada despliegue.
-DIFIEREN=""
-for f in build.sh verifica-arranque.sh desplegar.sh n8n-ssh-wrapper.sh turno-sync.sh \
-         normalizar-media.sh docker-compose.yml; do
-  diff -q <(sed '/^[[:space:]]*image: postiz-custom:/d' "$DIR/$f" 2>/dev/null) \
-          <(sed '/^[[:space:]]*image: postiz-custom:/d' "$REPO/docs/architecture/scripts/$f" 2>/dev/null) \
-    > /dev/null || DIFIEREN="$DIFIEREN $f"
-done
-# Una copia viva que no es la del repo es deriva: la siguiente vez se desplegaría
-# con un script que nadie ha revisado. Va al triage.
-[ -z "$DIFIEREN" ] ||
-  "$ALERTAR" postiz-copias "Las copias vivas de$DIFIEREN en $DIR no son las del repo (docs/architecture/scripts)"
 
 rm -f "$FALLIDO"
 log "desplegado $NUEVA"

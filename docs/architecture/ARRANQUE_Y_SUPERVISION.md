@@ -230,11 +230,15 @@ ssh dchomeserver 'nohup /opt/homeserver/postiz/desplegar.sh >> /opt/homeserver/o
   que el log da como «corre» en la línea `desplegando` y repetir el
   `up -d --no-deps postiz`.
 - **Las copias vivas** de lo que hay en `docs/architecture/scripts/` y corre en
-  el host (los scripts de despliegue, los que llama n8n y el compose) están en
-  `/opt/homeserver/postiz` para que un push al repo no ejecute nada en el host
-  sin que alguien las copie. Si se cambia una en el repo, se copia a mano; si al
-  desplegar difieren, se encola una incidencia (`postiz-copias`). Cuáles se
-  comparan lo dice `desplegar.sh`; del compose no cuenta la línea `image`. `desplegar.sh` se prueba
+  el host están en `/opt/homeserver/postiz` (los scripts de despliegue, los que
+  llama n8n y el compose) y en `/opt/homeserver/scripts` (el respaldo y el
+  archivo de Drive, la media huérfana). Son copias para que un push al repo no
+  ejecute nada en el host sin que alguien lo revise. Cada pasada de
+  `desplegar.sh`, haya despliegue o no, las compara con la rama; si difieren,
+  encola `postiz-copias`, y el triage revisa el cambio y las copia (su runbook:
+  `server/ops/postiz-copias.prompt.md` en Instalar-Home-Server). Fusionar un
+  cambio a una de ellas basta: no hay que copiarla a mano. Cuáles se comparan
+  lo dice `desplegar.sh`; del compose no cuenta la línea `image`. `desplegar.sh` se prueba
   entero, sin tocar nada real, con `bash docs/architecture/scripts/test_desplegar.sh`
   en Linux; la CI lo corre en cada push, dentro del check `puerta`.
 

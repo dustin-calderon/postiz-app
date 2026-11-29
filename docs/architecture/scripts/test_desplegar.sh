@@ -79,7 +79,7 @@ BASE=$(commit apps/a.ts "código base")
 git clone -q -b custom/postiz-dc "$T/origen.git" "$T/repo"
 
 export PATH="$T/bin:$PATH" ESTADO="$T/estado" DESPLEGAR_REPO="$T/repo" \
-  DESPLEGAR_DIR="$T/postiz" DESPLEGAR_OPS="$T/ops" DESPLEGAR_VOLCADOS="$T/volcados" \
+  DESPLEGAR_DIR="$T/postiz" DESPLEGAR_SCRIPTS="$T/scripts" DESPLEGAR_OPS="$T/ops" DESPLEGAR_VOLCADOS="$T/volcados" \
   DESPLEGAR_ESPERA_MAX=2 DESPLEGAR_PAUSA=0
 
 corriendo() { echo "postiz-custom:local-$1" > "$T/estado/imagen"
@@ -182,5 +182,19 @@ temporal_no_ejecuta viejas
 
 echo "-- 13. El missing-post es de este arranque pero ninguna actividad termina: vuelve a la anterior"
 temporal_no_ejecuta paradas
+echo "-- 14. Un script del cron que cambia solo en la rama: sin despliegue, pero se ve"
+# Lo que pasó con el cerrojo del archivo (29-11-2026): el arreglo fusionado
+# no tocaba la imagen, y la copia vieja siguió corriendo.
+mkdir -p "$T/scripts"; echo "version vieja" > "$T/scripts/postiz-archivo-drive.py"
+SOLO=$(commit docs/architecture/scripts/postiz-archivo-drive.py "arreglo del archivo")
+corriendo "$SOLO"
+bash "$SCRIPT" --si-hay-cambios > /dev/null
+es "sin despliegue" "$(cat "$T/estado/ups" 2>/dev/null)" ""
+es "encola la deriva" "$(aviso | head -1)" "== postiz-copias SIN_AGENTE=0"
+aviso | grep -q "$T/scripts/postiz-archivo-drive.py" && echo "ok   nombra la copia con su ruta" || { echo "MAL  no nombra la copia"; fallos=$((fallos+1)); }
+git -C "$T/repo" show "origin/custom/postiz-dc:docs/architecture/scripts/postiz-archivo-drive.py" > "$T/scripts/postiz-archivo-drive.py"
+corriendo "$SOLO"
+bash "$SCRIPT" --si-hay-cambios > /dev/null
+es "copiada, deja de serlo" "$(aviso)" ""
 echo
 [ "$fallos" -eq 0 ] && echo "TODO BIEN" || { echo "$fallos FALLOS"; exit 1; }
