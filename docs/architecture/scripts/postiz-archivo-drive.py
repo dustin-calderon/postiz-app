@@ -20,13 +20,17 @@ Registro de lo ya archivado:
   - Posts sin fila (los de la UI) -> fichero local, porque no hay donde anotarlo.
 Para rearchivar algo: vaciar `❌ drive_url` (o borrarlo del fichero local).
 """
-import fcntl, sys
+import fcntl, os, sys
 
 from archivo_drive_comun import SECO, latido, log, notion
 from archivo_drive_fuentes import filas_notion, guardar_registro, publicados, registro_web
 from archivo_drive_pieza import archivar, carpeta_de
 
-CERROJO = "/opt/homeserver/scripts/.postiz-archivo.lock"  # no en /run/lock: alli (sticky, protected_regular) el cerrojo de otro usuario bloquea a root
+# No en /run/lock: alli (sticky, protected_regular) el cerrojo de otro usuario
+# bloquea a root. Y se abre en solo lectura: flock no pide escribir, y asi el
+# cron (dustin) puede tomar un cerrojo que dejo una pasada manual con sudo
+# (root, 644). Abrirlo con "w" salia con Permission denied (29-11-2026).
+CERROJO = "/opt/homeserver/scripts/.postiz-archivo.lock"
 _CERROJO = None
 
 
@@ -36,7 +40,7 @@ def main():
     # que el hueco hasta la siguiente, y dos a la vez se pisarian escribiendo
     # las mismas carpetas.
     global _CERROJO
-    _CERROJO = open(CERROJO, "w")
+    _CERROJO = os.fdopen(os.open(CERROJO, os.O_RDONLY | os.O_CREAT, 0o664))
     try:
         fcntl.flock(_CERROJO, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:

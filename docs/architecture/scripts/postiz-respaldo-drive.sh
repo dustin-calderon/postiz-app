@@ -26,7 +26,10 @@ LOCK=/opt/homeserver/scripts/.postiz-respaldo.lock  # no en /run/lock: ver CERRO
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] respaldo: $1" >> "$LOG"; }
 
 # Una sola instancia: la subida inicial puede tardar mas que el intervalo.
-exec 9>"$LOCK"
+# En solo lectura, como el CERROJO del archivo: flock no pide escribir, y asi
+# sirve aunque el cerrojo lo dejara otro usuario (una pasada con sudo).
+[[ -e "$LOCK" ]] || : > "$LOCK"
+exec 9<"$LOCK"
 if ! flock -n 9; then
   log "ya hay una copia en ejecucion, salgo"
   exit 0

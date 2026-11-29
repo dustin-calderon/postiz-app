@@ -125,10 +125,10 @@ Cada una cierra un camino en el que el script diría `OK` mientras pierde trabaj
 
 La consulta a Notion pagina, así que no tiene límite de filas.
 
-`--seco` hace la pasada completa sin escribir en Drive ni en Notion. Se lanza como root, igual que el cron (el cerrojo es de root):
+`--seco` hace la pasada completa sin escribir en Drive ni en Notion. Se lanza como `dustin`, igual que el cron (`server/config/cron/dustin.crontab` de Instalar-Home-Server), sin `sudo`. Los cerrojos se abren en solo lectura, así que una pasada con otro usuario ya no deja al cron sin poder tomarlos:
 
 ```bash
-sudo bash -c 'set -a && . /opt/homeserver/.env && set +a && python3 /opt/homeserver/scripts/postiz-archivo-drive.py --seco'
+set -a && . /opt/homeserver/.env && set +a && python3 /opt/homeserver/scripts/postiz-archivo-drive.py --seco
 ```
 
 **Latido opcional.** `latido()` avisa a un monitor Push de Uptime Kuma al terminar cada pasada, solo si existe `POSTIZ_ARCHIVO_PING_URL` en `/opt/homeserver/.env`. Sin esa variable no hace nada. `--seco` no late: una pasada de prueba no debe dar el monitor por sano.
