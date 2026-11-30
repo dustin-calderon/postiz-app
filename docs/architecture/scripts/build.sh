@@ -7,8 +7,8 @@
 # Una etiqueta por commit, y no una fija como postiz-custom:local, para que el
 # build no pise la imagen que corre: es la vuelta atrás de desplegar.sh.
 #
-# Copia versionada de /opt/homeserver/postiz/build.sh: si se toca una, se
-# actualiza la otra (desplegar.sh las compara al desplegar).
+# Copia viva: /opt/homeserver/postiz/build.sh. Se cambia aquí; cómo llega al
+# host, en la cabecera de desplegar.sh.
 
 set -euo pipefail
 

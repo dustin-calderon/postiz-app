@@ -1,8 +1,8 @@
 #!/bin/bash
 # Verificacion post-despliegue del contenedor postiz. SOLO LEE, no muta nada.
 #
-# Copia viva: /opt/homeserver/postiz/verifica-arranque.sh   (si tocas una,
-# actualiza la otra; se comparan con md5sum).
+# Copia viva: /opt/homeserver/postiz/verifica-arranque.sh. Se cambia aqui; como
+# llega al host, en la cabecera de desplegar.sh.
 #
 # Que buscar en la salida -- el detalle esta en ARRANQUE_Y_SUPERVISION.md:
 #   2. tres apps online con restarts=0

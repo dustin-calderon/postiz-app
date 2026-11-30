@@ -125,7 +125,7 @@ Cada una cierra un camino en el que el script diría `OK` mientras pierde trabaj
 
 La consulta a Notion pagina, así que no tiene límite de filas.
 
-`--seco` hace la pasada completa sin escribir en Drive ni en Notion. Se lanza como `dustin`, igual que el cron (`server/config/cron/dustin.crontab` de Instalar-Home-Server), sin `sudo`. Los cerrojos se abren en solo lectura, así que una pasada con otro usuario ya no deja al cron sin poder tomarlos:
+`--seco` hace la pasada completa sin escribir en Drive ni en Notion. Se lanza como `dustin`, igual que el cron (`server/config/cron/dustin.crontab` de Instalar-Home-Server), sin `sudo`. Los cerrojos se abren en solo lectura, así que una pasada con otro usuario no deja al cron sin poder tomarlos:
 
 ```bash
 set -a && . /opt/homeserver/.env && set +a && python3 /opt/homeserver/scripts/postiz-archivo-drive.py --seco

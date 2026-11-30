@@ -72,7 +72,7 @@ Los secretos de ruta viven en `/opt/homeserver/.env` como `N8N_SYNC_IG_BUTTON_PA
 >
 > **Nunca en este repositorio.** Es un fork de un proyecto público: basta un push al remoto equivocado para filtrar un secreto. Van al `.env` del servidor o al gestor de credenciales de la herramienta que los usa — jamás a git, ni siquiera en un repo privado.
 
-**Scripts del pipeline con copia viva en el servidor.** Viven versionados en [`docs/architecture/scripts/`](../architecture/scripts/) y **si se toca una copia hay que actualizar la otra** (se comparan con `md5sum`; los de `/opt/homeserver/postiz/` los compara además cada despliegue):
+**Scripts del pipeline con copia viva en el servidor.** Se cambian en [`docs/architecture/scripts/`](../architecture/scripts/). Las copias de `/opt/homeserver/postiz/` y `/opt/homeserver/scripts/` las compara `desplegar.sh` cada 10 minutos y las pone el triage ([ARRANQUE_Y_SUPERVISION](../architecture/ARRANQUE_Y_SUPERVISION.md), «Despliegue»). Las de `/opt/homeserver/n8n-workflows/` no: son de root con modo 600 y el cron corre como `dustin`, así que quien fusione un cambio en ellas las copia con `sudo`:
 
 | Script | Copia viva | Qué es |
 |---|---|---|
