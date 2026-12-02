@@ -1,6 +1,7 @@
 import {
   IsDefined,
   IsEmail,
+  IsIn,
   IsString,
   MinLength,
   ValidateIf,
@@ -14,7 +15,14 @@ export class LoginUserDto {
   @MinLength(3)
   password: string;
 
-  @IsString()
+  @IsIn([
+    'LOCAL',
+    'GITHUB',
+    'GOOGLE',
+    'FARCASTER',
+    'WALLET',
+    'GENERIC',
+  ])
   @IsDefined()
   provider: Provider;
 
