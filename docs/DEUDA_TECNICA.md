@@ -105,3 +105,29 @@ Además, el controlador de aquí tiene otra forma (sin `/invoices`, con `/charge
 **Qué la reabre.** Configurar Stripe en Postiz.
 
 **Cómo se cierra.** Al configurar Stripe, la política de admin en cada ruta de `billing.controller.ts` que no exija ya superadmin, y el mensaje de `Sections.ADMIN` en `subscription.exception.ts`.
+
+---
+
+## Discord: publicar en el servidor de otra organización (arreglo de arriba 47fd3c04, v2.26.1, no portado)
+
+**Qué pasa.** GHSA-3v4v-qc6v-4v7c / PSA-2026-XG31KA: el canal de Discord de un post no se comprueba contra el servidor conectado, y como el bot es compartido, un miembro puede hacer que publique en el servidor de otra organización. Aquí el código de `discord.provider.ts` es el vulnerable.
+
+**Por qué no se porta.** No hay bot de Discord: sin `DISCORD_BOT_TOKEN_ID` no se puede conectar ni publicar en Discord. Esto tiene que imprimir `0`:
+`docker exec postiz sh -c 'env | grep -cE "^DISCORD_(BOT_TOKEN_ID|CLIENT_ID)=."'`
+El commit choca en `discord.provider.ts`.
+
+**Qué la reabre.** Configurar Discord en Postiz.
+
+**Cómo se cierra.** Portar 47fd3c04 a mano antes de poner el bot.
+
+---
+
+## Carrera en los créditos de imágenes de IA (arreglo de arriba 08814581, v2.26.1, no portado)
+
+**Qué pasa.** GHSA-p9hv-vqgm-29jj / PSA-2026-AE19ST: dos peticiones a la vez pueden gastar más créditos de imágenes de IA que los del mes.
+
+**Por qué no se porta.** Aquí no hay límite que saltarse: `media.controller.ts` solo mira los créditos con `STRIPE_PUBLISHABLE_KEY`, que va vacía (la comprobación de la entrada de facturación de arriba). El commit choca en tres de sus cinco ficheros.
+
+**Qué la reabre.** Configurar Stripe en Postiz.
+
+**Cómo se cierra.** Portar 08814581 a la vez que la política de admin de facturación.
