@@ -131,3 +131,19 @@ El commit choca en `discord.provider.ts`.
 **Qué la reabre.** Configurar Stripe en Postiz.
 
 **Cómo se cierra.** Portar 08814581 a la vez que la política de admin de facturación.
+
+---
+
+## Cuatro arreglos de seguridad de v2.26.1 pendientes de portar a mano
+
+**Qué pasa.** La revisión de v2.26.1 (#60, `0d788743`) portó seis avisos y dejó cuatro arreglos que no entran limpios contra `custom/postiz-dc`. Todos alcanzan solo a miembros de una organización, que llegan tras Access:
+- GHSA-x3p8-v79m-6r68, `344b7cc3` + `20fa3491`: XSS en la vista previa del editor por marcado codificado. Choca en `general.preview.component`, las vistas previas de facebook, instagram y youtube, y `reddit.provider.tsx`.
+- SSRF sin aviso, `ad57f595` + `59e9af4c`: IPs literales, redirecciones, autopost, proxy, prueba de webhook, Bluesky, MeWe. Choca en `ssrf.safe.dispatcher`, `autopost.service`, `media.service`, `webhooks.controller` y `mewe.provider`.
+- Organización caducada sin aviso, `cb40ba13` + `615bbd6d`: una cookie `showorg` o `impersonate` rancia hacía correr la petición en otra organización. Choca en `auth.middleware.ts`.
+- WordPress, `2d0607e3` + `e2e1e42f`: defensa extra en el provider (solo tipos del propio sitio). El aviso ya lo cierra el DTO portado; choca en `wordpress.provider.ts`.
+
+**Por qué sigue aquí.** No es una decisión de no portarlos: chocan con nuestro código y portarlos a mano pide leer cada choque. Están aquí para que no se pierdan al subir `version.revisado` a v2.26.1, que es lo que hace que el aviso semanal deje de nombrarlos.
+
+**Qué la reabre.** Que Access deje de cubrir el editor, o que entre en la organización alguien que no sea de confianza: entonces son urgentes.
+
+**Cómo se cierra.** Portar cada pareja a mano (nuestro código, más su cambio y nada más) en una rama `revision/…` o `triage/…`, y borrar de aquí la línea correspondiente.
