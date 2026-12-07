@@ -9,6 +9,15 @@ import { MediaBox } from '@gitroom/frontend/components/media/media.component';
 import copy from 'copy-to-clipboard';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
+// The server's reason when it refused a save (field validation answers with a
+// list of messages, each starting with the field's name)
+const oauthAppError = (result: any) => {
+  const messages: string[] = [result?.message].flat().filter(Boolean);
+  return messages.some((m) => String(m).startsWith('redirectUrl'))
+    ? 'The Redirect URL must be a full address starting with https:// or http://'
+    : messages[0] || 'Failed to save the app';
+};
+
 const useOAuthApp = () => {
   const fetch = useFetch();
   const load = useCallback(async () => {
@@ -121,17 +130,21 @@ export const DeveloperComponent: FC = () => {
       return;
     }
     try {
-      const result = await (
-        await fetch('/user/oauth-app', {
-          method: 'POST',
-          body: JSON.stringify({
-            name,
-            description,
-            redirectUrl,
-            pictureId,
-          }),
-        })
-      ).json();
+      const response = await fetch('/user/oauth-app', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          description,
+          redirectUrl,
+          pictureId,
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        toaster.show(oauthAppError(result), 'warning');
+        return;
+      }
 
       if (result.clientSecret) {
         setPlaintextSecret(result.clientSecret);
@@ -149,7 +162,7 @@ export const DeveloperComponent: FC = () => {
 
   const updateApp = useCallback(async () => {
     try {
-      await fetch('/user/oauth-app', {
+      const response = await fetch('/user/oauth-app', {
         method: 'PUT',
         body: JSON.stringify({
           name,
@@ -158,6 +171,10 @@ export const DeveloperComponent: FC = () => {
           pictureId,
         }),
       });
+      if (!response.ok) {
+        toaster.show(oauthAppError(await response.json()), 'warning');
+        return;
+      }
       toaster.show('App updated', 'success');
       setEditing(false);
       mutate();

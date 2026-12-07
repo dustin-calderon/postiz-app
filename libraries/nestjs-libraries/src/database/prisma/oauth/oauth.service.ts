@@ -5,6 +5,16 @@ import { UpdateOAuthAppDto } from '@gitroom/nestjs-libraries/dtos/oauth/update-o
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 
+// A static app's redirectUrl is a web address; anything else (javascript:,
+// data:) would run in our origin when the consent screen navigates to it
+const isWebUrl = (url: string) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+};
+
 @Injectable()
 export class OAuthService {
   constructor(private _oauthRepository: OAuthRepository) {}
@@ -76,6 +86,11 @@ export class OAuthService {
     const app = await this._oauthRepository.getAppByClientId(clientId);
     if (!app) {
       throw new HttpException('Invalid client_id', HttpStatus.BAD_REQUEST);
+    }
+    // Apps redirect to their stored redirectUrl; one saved before it had to
+    // be http(s) can hold any scheme, so it is checked on every use
+    if (!isWebUrl(app.redirectUrl)) {
+      throw new HttpException('Invalid redirect_uri', HttpStatus.BAD_REQUEST);
     }
     return app;
   }
