@@ -56,10 +56,16 @@ export class NoAuthIntegrationsController {
     const integrationProvider =
       this._integrationManager.getSocialIntegration(integration);
 
+    // Every connect starts from an auth URL, which stored a code verifier and
+    // the provider under the state: a state only connects that provider, and
+    // credential providers (which don't use the verifier) still need it, so
+    // their state can't be reused once it connected a channel
+    const storedVerifier = await ioRedis.get(`login:${body.state}`);
+    const stateProvider = await ioRedis.get(`provider:${body.state}`);
     const getCodeVerifier = integrationProvider.customFields
       ? 'none'
-      : await ioRedis.get(`login:${body.state}`);
-    if (!getCodeVerifier) {
+      : storedVerifier;
+    if (!storedVerifier || (stateProvider && stateProvider !== integration)) {
       throw new Error('Invalid state');
     }
 
@@ -237,6 +243,12 @@ export class NoAuthIntegrationsController {
             )
           : undefined
       );
+
+    // a credential provider's state stays usable while the typed details are
+    // wrong, and is used up by the connect that saved a channel
+    if (integrationProvider.customFields) {
+      await ioRedis.del(`login:${body.state}`);
+    }
 
     // Fetch pages if this is a two-step provider and not a refresh
     let pages: any[] = [];
