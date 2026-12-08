@@ -147,3 +147,11 @@ El commit choca en `discord.provider.ts`.
 **Qué la reabre.** Que Access deje de cubrir el editor, o que entre en la organización alguien que no sea de confianza: entonces son urgentes.
 
 **Cómo se cierra.** Portar cada pareja a mano (nuestro código, más su cambio y nada más) en una rama `revision/…` o `triage/…`, y borrar de aquí la línea correspondiente.
+
+## Un canal de credenciales puede quedarse con otro canal del mismo id (parte de `e8e01dfa`, v2.26.2, no portada)
+
+**Qué pasa.** En el connect (`no.auth.integrations.controller.ts`), el canal se guarda casándolo por `organizationId` + `internalId` y nada más. En los proveedores de credenciales, web3 o `externalUrl`, ese id sale de lo que escribe la persona o de un servidor que elige, no de la plataforma, así que puede coincidir con el de un canal de otro proveedor y quedarse con él. Arriba lo cierra comprobando el canal existente antes de guardar (`e8e01dfa`, «feat: security audit»). El resto de ese commit sí está portado.
+
+**Por qué no se porta.** Pide `IntegrationService.getIntegrationByInternalId`, que aquí no existe, y lo alcanza solo un miembro de la organización, tras Access. Los canales vivos son `instagram-standalone` y `tiktok`, que sacan el id de la plataforma.
+
+**Qué la reabre.** Conectar un canal de credenciales, web3 o `externalUrl` (Bluesky, Mastodon, Discord, Telegram, WordPress…), o que entre en la organización alguien que no sea de confianza.
