@@ -138,7 +138,7 @@ El commit choca en `discord.provider.ts`.
 
 **Qué pasa.** La revisión de v2.26.1 (#60, `0d788743`) portó seis avisos y dejó cuatro arreglos que no entran limpios contra `custom/postiz-dc`. Todos alcanzan solo a miembros de una organización, que llegan tras Access:
 - GHSA-x3p8-v79m-6r68, `344b7cc3` + `20fa3491`: XSS en la vista previa del editor por marcado codificado. Choca en `general.preview.component`, las vistas previas de facebook, instagram y youtube, y `reddit.provider.tsx`.
-- SSRF sin aviso, `ad57f595` + `59e9af4c`: IPs literales, redirecciones, autopost, proxy, prueba de webhook, Bluesky, MeWe. Choca en `ssrf.safe.dispatcher`, `autopost.service`, `media.service`, `webhooks.controller` y `mewe.provider`.
+- SSRF, `ad57f595` + `59e9af4c` (aviso GHSA-r29x-2ghr-8wg7, publicado el 10-12): IPs literales, redirecciones, autopost, proxy, prueba de webhook, Bluesky, MeWe. Choca en `ssrf.safe.dispatcher`, `autopost.service`, `media.service`, `webhooks.controller` y `mewe.provider`.
 - Organización caducada sin aviso, `cb40ba13` + `615bbd6d`: una cookie `showorg` o `impersonate` rancia hacía correr la petición en otra organización. Choca en `auth.middleware.ts`.
 - WordPress, `2d0607e3` + `e2e1e42f`: defensa extra en el provider (solo tipos del propio sitio). El aviso ya lo cierra el DTO portado; choca en `wordpress.provider.ts`.
 
@@ -155,3 +155,21 @@ El commit choca en `discord.provider.ts`.
 **Por qué no se porta.** Pide `IntegrationService.getIntegrationByInternalId`, que aquí no existe, y lo alcanza solo un miembro de la organización, tras Access. Los canales vivos son `instagram-standalone` y `tiktok`, que sacan el id de la plataforma.
 
 **Qué la reabre.** Conectar un canal de credenciales, web3 o `externalUrl` (Bluesky, Mastodon, Discord, Telegram, WordPress…), o que entre en la organización alguien que no sea de confianza.
+
+---
+
+## Seguridad de v2.26.3 y v2.26.4 que no se porta todavía (`6e0a37db`, `14ea2c6c`, `3fdc3077`, `b4603555`)
+
+**Qué pasa.** La revisión de v2.26.4 portó a mano la parte de inicio de sesión de `6e0a37db` y `d3eff9ce`, y el XSS de notificaciones (`f1a24b5f`). Queda esto:
+- GHSA-39pc-x8qv-w4jh / GHSA-h8jr-3w4r-7c9g, `6e0a37db`: `User.sessionsValidAfter`, para que un reset de contraseña cierre las sesiones y los enlaces de reset anteriores, y sesiones de 365 días. Pide una columna nueva y su migración. Hoy un enlace de reset vale 20 minutos y ya no sirve como sesión, pero puede usarse más de una vez en ese rato, y una sesión robada sigue viva tras un reset.
+- GHSA-2wv3-948f-v7p5, `14ea2c6c` + `3fdc3077`; GHSA-w5qh-338p-rrgh y GHSA-r8v7-cg5r-4x8f, `6e0a37db`: tokens OAuth que sobreviven a quien los aprobó, respuestas OAuth anchas y la pantalla de consentimiento enmarcable. Sin apps OAuth: esto tiene que imprimir `0` y `0`:
+  `docker exec postiz-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from \"OAuthApp\"" -c "select count(*) from \"OAuthAuthorization\""'`
+- `b4603555` (sin aviso): un comentario de post puede leerse o escribirse con el id de un post de otra organización. Lo alcanza solo un miembro, tras Access. Choca en `posts.controller.ts`, `posts.service.ts` y `comments.components.tsx`.
+- `6e0a37db`, el resto: `/public/stream` solo de ficheros propios (`isStoredUrl`; la respuesta ya va forzada a `video/mp4` con `nosniff` y CSP sandbox, portado en v2.26.2), `frame-ancestors` en `next.config.js`, `/third-party/function` solo con `@DashboardFunction`, `getUserByEmail` sin comodines de ILIKE, y la validación del alta por correo. Todo tras Access, y el registro está cerrado (`DISABLE_REGISTRATION=true`).
+
+**Qué no aplica, y por qué.** GHSA-7gwf-p463-gr8p (`canSeeApiKey`): no hay ningún superadmin (`select count(*) from "User" where "isSuperAdmin"` da `0`). GHSA-59m3-q338-x82m: la extensión del navegador no se usa. GHSA-j392-hwq8-rhvc y los de facturación de v2.26.4: sin Stripe (la entrada de facturación de arriba).
+
+**Qué la reabre.** Aprobar una app OAuth (los de OAuth pasan a urgentes), abrir el registro, que Access deje de cubrir el editor o que entre en la organización alguien que no sea de confianza.
+
+**Cómo se cierra.** `sessionsValidAfter` con su migración de Prisma, primero; luego `14ea2c6c` + `3fdc3077` antes de aprobar ninguna app OAuth, y `b4603555` a mano. Cada uno se borra de aquí al portarlo.
+
