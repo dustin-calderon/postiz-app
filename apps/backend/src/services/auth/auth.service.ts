@@ -253,6 +253,7 @@ export class AuthService {
 
     const resetValues = AuthChecker.signJWT({
       id: user.id,
+      type: 'forgot',
       expires: dayjs().add(20, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
     });
 
@@ -266,9 +267,15 @@ export class AuthService {
   forgotReturn(body: ForgotReturnPasswordDto) {
     const user = AuthChecker.verifyJWT(body.token) as {
       id: string;
+      type: string;
       expires: string;
     };
-    if (typeof user.id !== 'string' || dayjs(user.expires).isBefore(dayjs())) {
+    // a session or an activation link is signed with the same secret
+    if (
+      user.type !== 'forgot' ||
+      typeof user.id !== 'string' ||
+      dayjs(user.expires).isBefore(dayjs())
+    ) {
       return false;
     }
 

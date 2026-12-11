@@ -31,7 +31,10 @@ export class AuthMiddleware implements NestMiddleware {
     private _userService: UsersService
   ) {}
   async use(req: Request, res: Response, next: NextFunction) {
-    const auth = req.headers.auth || req.cookies.auth;
+    // The browser's own (httpOnly) session first: a page can set the header,
+    // so it never replaces the visitor's account. Clients without cookies
+    // (the mobile app) send the header
+    const auth = req.cookies.auth || req.headers.auth;
     if (!auth) {
       throw new HttpForbiddenException();
     }
@@ -39,10 +42,17 @@ export class AuthMiddleware implements NestMiddleware {
       // Verify the JWT signature only. Never trust authorization-relevant
       // claims (id, isSuperAdmin, activated) from the token body — always
       // re-resolve the user from the database using the id.
-      const payload = AuthService.verifyJWT(auth) as User | null;
+      const payload = AuthService.verifyJWT(auth) as
+        | (User & { type?: string })
+        | null;
       const orgHeader = req.cookies.showorg || req.headers.showorg;
 
       if (!payload?.id || typeof payload.id !== 'string') {
+        throw new HttpForbiddenException();
+      }
+
+      // a reset link or an activation link is not a session
+      if (payload.type === 'forgot' || payload.activated === false) {
         throw new HttpForbiddenException();
       }
 
