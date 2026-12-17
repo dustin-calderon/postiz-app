@@ -98,7 +98,7 @@ pnpm solo lanza los scripts de arranque, y lo único que baja (`pnpm dlx prisma`
 
 **Qué pasa.** En v2.26.0, arriba (`8cee785e`) pone `@CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])` en las rutas de `billing.controller.ts` (cancelar, cambiar de plan, acabar la prueba, reembolsos): cualquier miembro de una organización podía llamarlas. Aquí tampoco la llevan.
 
-**Por qué no se porta.** Aquí no cambiaría nada: sin `STRIPE_PUBLISHABLE_KEY`, `PermissionsService.check` concede todas las políticas, también `ADMIN`, y sin `STRIPE_SECRET_KEY` esas rutas no tienen proveedor de pago al que llamar. Las dos van vacías en producción; esto tiene que imprimir `0`:
+**Por qué no se porta.** Aquí no cambiaría nada: sin `STRIPE_PUBLISHABLE_KEY`, `PermissionsService.check` concede todas las políticas (`ADMIN` solo a los roles `ADMIN` y `SUPERADMIN` desde `5b91d7bb`, portado en la revisión de v2.27.0), y sin `STRIPE_SECRET_KEY` esas rutas no tienen proveedor de pago al que llamar. Las dos van vacías en producción; esto tiene que imprimir `0`:
 `docker exec postiz sh -c 'env | grep -cE "^STRIPE_(SECRET|PUBLISHABLE)_KEY=."'`
 Además, el controlador de aquí tiene otra forma (sin `/invoices`, con `/charges`, `/refund-charges`, `/cancel-subscription` y `/add-subscription`, que ya exigen superadmin), y el commit choca en sus seis ficheros.
 
@@ -173,3 +173,16 @@ El commit choca en `discord.provider.ts`.
 
 **Cómo se cierra.** `sessionsValidAfter` con su migración de Prisma, primero; luego `14ea2c6c` + `3fdc3077` antes de aprobar ninguna app OAuth, y `b4603555` a mano. Cada uno se borra de aquí al portarlo.
 
+---
+
+## Subida multipart a R2 sin comprobar clave ni id de subida (parte de `f8251805`, v2.27.0, no portada)
+
+**Qué pasa.** En v2.27.0, arriba (`f8251805`) exige en `r2.uploader.ts` que cada llamada multipart (`prepareUploadParts`, `listParts`, `completeMultipartUpload`, `abortMultipartUpload`, `signPart`) traiga una clave con la forma que da `createMultipartUpload`, un id de subida y un número de parte válido. Sin eso, una llamada sin id ni parte es un PUT, DELETE o GET suelto de cualquier clave del bucket. Aquí `/media/:endpoint` sigue registrada y ese código es el vulnerable.
+
+**Por qué no se porta.** No llega a ningún bucket: `STORAGE_PROVIDER=local` y sin credenciales de R2. Esto tiene que imprimir `0`:
+`docker exec postiz sh -c 'env | grep -cE "^CLOUDFLARE_(ACCESS_KEY|SECRET_ACCESS_KEY)=."'`
+Y la ruta va tras Access. El commit choca en `r2.uploader.ts`.
+
+**Qué la reabre.** Poner credenciales de R2 en Postiz o pasar `STORAGE_PROVIDER` a `cloudflare`.
+
+**Cómo se cierra.** Portar a mano `isUploadKey`, `isUploadId` e `isPartNumber` de `f8251805` y sus comprobaciones en las cinco funciones, antes de poner las credenciales.
