@@ -175,14 +175,18 @@ El commit choca en `discord.provider.ts`.
 
 ---
 
-## Subida multipart a R2 sin comprobar clave ni id de subida (parte de `f8251805`, v2.27.0, no portada)
+## Subida a R2 sin comprobar clave, id de subida ni organización (partes de `f8251805`, v2.27.0, y `7d7a83b9`, v2.28.0, no portadas)
 
 **Qué pasa.** En v2.27.0, arriba (`f8251805`) exige en `r2.uploader.ts` que cada llamada multipart (`prepareUploadParts`, `listParts`, `completeMultipartUpload`, `abortMultipartUpload`, `signPart`) traiga una clave con la forma que da `createMultipartUpload`, un id de subida y un número de parte válido. Sin eso, una llamada sin id ni parte es un PUT, DELETE o GET suelto de cualquier clave del bucket. Aquí `/media/:endpoint` sigue registrada y ese código es el vulnerable.
 
+En v2.28.0, arriba (`7d7a83b9`) ata además cada subida multipart a la organización que la empezó (la clave se guarda en Redis con la organización, y cada paso la pide) y quita `POST /media/save-media`, que guarda como medio de la organización `CLOUDFLARE_BUCKET_URL/<nombre>` con cualquier nombre de objeto del bucket. Aquí `save-media` sigue, y lo usa el subidor con Transloadit (`new.uploader.tsx`); `CLOUDFLARE_BUCKET_URL` sí está puesta en producción.
+
 **Por qué no se porta.** No llega a ningún bucket: `STORAGE_PROVIDER=local` y sin credenciales de R2. Esto tiene que imprimir `0`:
 `docker exec postiz sh -c 'env | grep -cE "^CLOUDFLARE_(ACCESS_KEY|SECRET_ACCESS_KEY)=."'`
-Y la ruta va tras Access. El commit choca en `r2.uploader.ts`.
+Con almacenamiento local Postiz no escribe en ese bucket, así que `save-media` solo puede apuntar a lo que ya es público por su URL, y sin Transloadit nadie lo llama. Esto tiene que imprimir `0`:
+`docker exec postiz sh -c 'env | grep -cE "^(NEXT_PUBLIC_)?TRANSLOADIT[A-Z_]*=."'`
+Y las rutas van tras Access, con una sola organización de verdad. Los dos commits chocan en `r2.uploader.ts` y `media.controller.ts`.
 
-**Qué la reabre.** Poner credenciales de R2 en Postiz o pasar `STORAGE_PROVIDER` a `cloudflare`.
+**Qué la reabre.** Poner credenciales de R2 en Postiz, pasar `STORAGE_PROVIDER` a `cloudflare`, configurar Transloadit o que entre en Postiz una organización que no sea nuestra.
 
-**Cómo se cierra.** Portar a mano `isUploadKey`, `isUploadId` e `isPartNumber` de `f8251805` y sus comprobaciones en las cinco funciones, antes de poner las credenciales.
+**Cómo se cierra.** Portar a mano `isUploadKey`, `isUploadId` e `isPartNumber` de `f8251805` y sus comprobaciones en las cinco funciones, y `uploadOwner`/`isOwnUpload` de `7d7a83b9` con `orgId` en `handleR2Upload`, antes de poner las credenciales. `save-media`, antes de configurar Transloadit: o se quita, como arriba, o solo acepta nombres que esa organización acabe de subir.
