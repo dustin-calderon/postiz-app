@@ -138,7 +138,7 @@ El commit choca en `discord.provider.ts`.
 
 **Qué pasa.** La revisión de v2.26.1 (#60, `0d788743`) portó seis avisos y dejó cuatro arreglos que no entran limpios contra `custom/postiz-dc`. Todos alcanzan solo a miembros de una organización, que llegan tras Access:
 - GHSA-x3p8-v79m-6r68, `344b7cc3` + `20fa3491`: XSS en la vista previa del editor por marcado codificado. Choca en `general.preview.component`, las vistas previas de facebook, instagram y youtube, y `reddit.provider.tsx`.
-- SSRF, `ad57f595` + `59e9af4c` (aviso GHSA-r29x-2ghr-8wg7, publicado el 10-12): IPs literales, redirecciones, autopost, proxy, prueba de webhook, Bluesky, MeWe. Choca en `ssrf.safe.dispatcher`, `autopost.service`, `media.service`, `webhooks.controller` y `mewe.provider`.
+- SSRF, `ad57f595` + `59e9af4c` (aviso GHSA-r29x-2ghr-8wg7, publicado el 10-12): portado casi todo (IPs literales y redirecciones en `ssrf.safe.dispatcher`, autopost, prueba de webhook, Bluesky, MeWe). Faltan dos piezas de `59e9af4c`: el dispatcher en `openai/extract.content.service.ts` (hoy `fetch(url)` a pelo) y los rangos `::ffff:0:…/96` (SIIT) y `64:ff9b:1::/48` (NAT64 local) en `webhook.url.validator.ts` (medido con `git diff 59e9af4c`, 2026-12-19).
 - Organización caducada sin aviso, `cb40ba13` + `615bbd6d`: una cookie `showorg` o `impersonate` rancia hacía correr la petición en otra organización. Choca en `auth.middleware.ts`.
 - WordPress, `2d0607e3` + `e2e1e42f`: defensa extra en el provider (solo tipos del propio sitio). El aviso ya lo cierra el DTO portado; choca en `wordpress.provider.ts`.
 
@@ -179,7 +179,7 @@ El commit choca en `discord.provider.ts`.
 
 **Qué pasa.** En v2.27.0, arriba (`f8251805`) exige en `r2.uploader.ts` que cada llamada multipart (`prepareUploadParts`, `listParts`, `completeMultipartUpload`, `abortMultipartUpload`, `signPart`) traiga una clave con la forma que da `createMultipartUpload`, un id de subida y un número de parte válido. Sin eso, una llamada sin id ni parte es un PUT, DELETE o GET suelto de cualquier clave del bucket. Aquí `/media/:endpoint` sigue registrada y ese código es el vulnerable.
 
-En v2.28.0, arriba (`7d7a83b9`) ata además cada subida multipart a la organización que la empezó (la clave se guarda en Redis con la organización, y cada paso la pide) y quita `POST /media/save-media`, que guarda como medio de la organización `CLOUDFLARE_BUCKET_URL/<nombre>` con cualquier nombre de objeto del bucket. Aquí `save-media` sigue, y lo usa el subidor con Transloadit (`new.uploader.tsx`); `CLOUDFLARE_BUCKET_URL` sí está puesta en producción.
+En v2.28.0, arriba (`7d7a83b9`) ata además cada subida multipart a la organización que la empezó (la clave se guarda en Redis con la organización, y cada paso la pide) y quita `POST /media/save-media`, que guarda como medio de la organización `CLOUDFLARE_BUCKET_URL/<nombre>` con cualquier nombre de objeto del bucket. Aquí ya rechaza nombres con `/` o `\`, `.` y `..` (`media.controller.ts`), así que no sale del bucket; sigue aceptando cualquier objeto de su raíz. Aquí `save-media` sigue, y lo usa el subidor con Transloadit (`new.uploader.tsx`); `CLOUDFLARE_BUCKET_URL` sí está puesta en producción.
 
 **Por qué no se porta.** No llega a ningún bucket: `STORAGE_PROVIDER=local` y sin credenciales de R2. Esto tiene que imprimir `0`:
 `docker exec postiz sh -c 'env | grep -cE "^CLOUDFLARE_(ACCESS_KEY|SECRET_ACCESS_KEY)=."'`
@@ -190,3 +190,35 @@ Y las rutas van tras Access, con una sola organización de verdad. Los dos commi
 **Qué la reabre.** Poner credenciales de R2 en Postiz, pasar `STORAGE_PROVIDER` a `cloudflare`, configurar Transloadit o que entre en Postiz una organización que no sea nuestra.
 
 **Cómo se cierra.** Portar a mano `isUploadKey`, `isUploadId` e `isPartNumber` de `f8251805` y sus comprobaciones en las cinco funciones, y `uploadOwner`/`isOwnUpload` de `7d7a83b9` con `orgId` en `handleR2Upload`, antes de poner las credenciales. `save-media`, antes de configurar Transloadit: o se quita, como arriba, o solo acepta nombres que esa organización acabe de subir.
+
+---
+
+## La limpieza de medios borra cualquier fichero de `/uploads` que un miembro ponga como miniatura (auditoría 2026-12-19)
+
+**Qué pasa.** `POST /api/media/information` guarda `thumbnail` con solo `@IsUrl()` (`save.media.information.dto.ts:10-12`). Al borrar ese medio, la fase 2 de `mediaCleanupWorkflow` llama a `storage.removeFile(media.thumbnail)` (`media.service.ts:237`), y `local.storage.ts:226-229` borra lo que siga a `/uploads` en el pathname, venga de donde venga la URL. Un miembro puede así borrar, a los 7 días, cualquier fichero de `/uploads`: un medio en uso, un avatar u otro de otra organización. El `id` sí se limita a su organización. El valor de la miniatura, no. La fase 1 tiene el mismo defecto, pero con 3650 días de retención no llega a correr. Confirmado contra el código por dos revisores.
+
+**Por qué no se arregla sin decidir.** Las miniaturas se suben con `uploadSimple`, que no deja fila de dueño, y todas las organizaciones comparten el directorio y el host. Validar el host no basta, y mirar si otra fila de `Media` usa la ruta deja fuera los avatares y el contenido de los posts.
+
+**Decisión propuesta.** Que la limpieza borre solo la miniatura que generó el propio Postiz para ese medio. Al guardar la información del medio, el backend acepta `thumbnail` solo si es una subida de esa organización, registrada al subirla. Si eso no es viable, la limpieza deja de borrar miniaturas: el disco que ocupan es pequeño frente al riesgo.
+
+**Qué la reabre.** Hoy hay una sola organización con datos, tras Access: solo un miembro de CITEM puede hacerlo. Pasa a ser urgente si entra en Postiz alguien que no sea de confianza.
+
+---
+
+## `normalizar-media.sh` pide cualquier URL desde el Beelink (auditoría 2026-12-19)
+
+**Qué pasa.** `n8n-ssh-wrapper.sh:73-80` y `normalizar-media.sh:157` solo exigen `http(s)://` y una lista de caracteres. Después, `ffprobe` (:76, que sigue redirecciones) y `curl` (:167) piden la URL desde el host sin mirar el destino. Solo `upload-from-url` (:236) pasa por `ssrfSafeDispatcher`. Con la clave SSH de n8n, que es justo el caso que el wrapper dice cubrir (:9-10), se hace un GET a loopback o a la LAN. Se ve el código de respuesta, y si lo que responde es una imagen o un vídeo, acaba publicado en `/uploads`. No comprobado: si n8n reenvía también enlaces externos pegados a mano en la propiedad Files de Notion.
+
+**Decisión propuesta.** Una lista blanca de hosts (los de las URLs firmadas de Notion, sacados de una ejecución real) en el wrapper y repetida en el script. Además, `curl --proto '=https' --max-redirs 0` y `-protocol_whitelist` en ffprobe y ffmpeg. La excepción de loopback se activa con una variable que solo pone `test_normalizar-media.sh`.
+
+**Por qué no se arregla en la pasada.** Los scripts se instalan a mano en el Beelink: arreglarlos en el repo no cambia lo que corre.
+
+---
+
+## La API key de Postiz y el token de Notion viajan como argumento de `curl` (auditoría 2026-12-19)
+
+**Qué pasa.** `normalizar-media.sh:141` y `:237` pasan `-H "Authorization: $K"`, contra su propio comentario de `:61`. `rotar-token-notion.sh:26` pasa `-H "Authorization: Bearer $1"`, y `test_normalizar-media.sh:45` hace lo mismo con `$K`. Cualquier usuario del host los lee en `ps` o en `/proc/<pid>/cmdline` mientras dura el `curl`. La API key abre `/api/public/v1`, que sale a internet.
+
+**Decisión propuesta.** La cabecera, en un fichero dentro del `mktemp -d` del script (modo 700), y `curl -H @"$D/auth"`. En `rotar-token-notion.sh`, `-H @<(printf 'Authorization: Bearer %s' "$1")`. Con un test de bash con un `curl` falso que falle si la clave aparece en su argv.
+
+**Por qué no se arregla en la pasada.** Igual que el anterior: las copias vivas están en el Beelink y se instalan a mano.
