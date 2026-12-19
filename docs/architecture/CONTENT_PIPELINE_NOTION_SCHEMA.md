@@ -265,7 +265,7 @@ A partir de `Listo` nadie vuelve a tocar `Status` — pero **sí se puede seguir
 | `Interpretar payload` (receptor) | «Postiz dio error al publicar: `<cause.failure.message>`…» | Instagram o Postiz, al publicar |
 | `Reconciliar` (recuperación), con la `Fecha` ya pasada | «Postiz dio error al publicar, pero su aviso con el motivo no llegó…» o «Postiz ya no tiene este post…»: el motivo no viaja en `GET /posts` | Instagram o Postiz, al publicar |
 | `Reconciliar`, si en Postiz seguía el borrador | «La Fecha pasó y en Postiz seguía como borrador…» | la aprobación, que llegó sin tiempo |
-| `planificar.py` (réplica de carruseles, en Instalar-Home-Server), en una fila `Por replicar` | «URL tiene que ser el enlace de un post de Instagram…» o «cuenta origen tiene que ser el nombre de la cuenta…» | la fila |
+| `planificar.py` (réplica de carruseles, en Instalar-Home-Server), en una fila `Por replicar` | «URL tiene que ser el enlace de un post de Instagram…», «cuenta origen tiene que ser el nombre de la cuenta…» o «Este post ya se replica en la fila «…»…», que nombra la otra fila viva del mismo post y dice qué hacer según su estado | la fila |
 
 Los nodos viven en n8n, no en git; `planificar.py`, en Instalar-Home-Server. `❌ error_log` sólo guarda el último error de cada fila; dónde está el historial: [OPERACION §3](../guides/CONTENT_PIPELINE_OPERACION.md).
 
