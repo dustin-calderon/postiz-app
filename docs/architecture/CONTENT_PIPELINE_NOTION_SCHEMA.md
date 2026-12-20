@@ -255,7 +255,7 @@ A partir de `Listo` nadie vuelve a tocar `Status` — pero **sí se puede seguir
 
 | Lo escribe | Forma | El fallo es de |
 |---|---|---|
-| `Planificar` (sync) | los motivos de la validación, separados por `·`, y a qué `Status` volver («sin copy · sin media. Cuando esté corregido, vuelve a poner Por aprobar»): `Listo` si la fila estaba aprobada (`Listo` o `Programado`), si no `Por aprobar` | la fila |
+| `Planificar` (sync) | los motivos de la validación, separados por `·`, y a qué `Status` volver («sin copy · sin media. Cuando esté corregido, vuelve a poner Por aprobar») | la fila |
 | `Recolectar media` (subflow) | «Subiendo los assets a Postiz: `<fichero>`: `<motivo>`», con el motivo de `normalizar-media.sh` o el mensaje con el que Postiz rechazó el fichero | casi siempre el fichero |
 | `Formatear error` (subflow), si Postiz contesta con `provider` | «Postiz rechazó la pieza: `<mensaje de Postiz>`. Corrígelo en la fila…» | la fila: es la validación del contenido (`PostValidationException`, [POSTIZ_FORK §5](./CONTENT_PIPELINE_POSTIZ_FORK.md)) |
 | `Formatear error`, cualquier otra respuesta | «Postiz respondió `<código>`: `<mensaje>`. No es un fallo de la fila…» | el sistema (la petición, la API key, el límite) |
