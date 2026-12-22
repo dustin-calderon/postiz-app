@@ -52,22 +52,6 @@ En Dependabot, sus avisos (críticos, altos y medios) están descartados como `t
 
 ---
 
-## Mastra no puede preparar su almacén: `mastra_ai_spans` agotó las 1600 columnas
-
-**Qué pasa.** En cada arranque del backend, `@mastra/pg` añade a sus tablas las columnas que le faltan, y el siguiente `prisma db push --accept-data-loss` borra las que no están en `schema.prisma`. Postgres cuenta también las columnas borradas para su límite de 1600 por tabla, así que `mastra_ai_spans` se llenó y `PostgresStore.init()` falla con `tables can have at most 1600 columns`. `@mastra/core` espera a ese `init` antes de cada llamada al almacén, así que lo que se queda sin almacén es el agente de IA. `mastra_scorers` acumula columnas borradas por lo mismo.
-
-**Cómo se comprueba** (columnas gastadas y, de ellas, borradas):
-
-```bash
-docker exec -i postiz-postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -At' <<< "select attrelid::regclass, count(*), count(*) filter (where attisdropped) from pg_attribute where attnum > 0 and attrelid in (select oid from pg_class where relkind = 'r' and relname like 'mastra%') group by 1 order by 2 desc"
-```
-
-**Qué la vuelve urgente.** Que se vaya a usar el agente de IA de Postiz.
-
-**Cómo se cierra.** Que cada tabla tenga un solo dueño: Mastra en su propio esquema de Postgres (`schemaName` de `PostgresStore`) y los modelos `mastra_*` fuera de `schema.prisma`. La tabla llena se recrea: borrar columnas no devuelve el hueco.
-
----
-
 ## La imagen de producción lleva herramientas de desarrollo que no ejecuta
 
 **Qué pasa.** `Dockerfile.dev` hace un `pnpm install` completo con devDependencies, instala `pnpm` y `pm2` con npm y compila dentro de la imagen. Además, `next` deja la caché de Turbopack en `apps/frontend/.next/cache`. Por eso trivy encuentra críticas en código que no se ejecuta: el runtime de Go dentro de `esbuild` y el `tar` que traen npm y pnpm. En ejecución solo corren `next-server`, el backend, el orchestrator, pm2 y pnpm, todos procesos de node, y nginx. Esto tiene que listar solo `node`, `nginx` y la shell del propio comando (`dash`, `sort`), nunca `esbuild`:
